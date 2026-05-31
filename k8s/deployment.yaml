@@ -1,0 +1,58 @@
+# Option B — Always-on Deployment
+# The agent runs in a loop, sleeping CHECK_INTERVAL_SECONDS between checks.
+# Use this if you want sub-minute responsiveness or plan to add a /health endpoint.
+# Set ALWAYS_ON=true in your secret.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oke-monitor
+  namespace: monitoring
+  labels:
+    app: oke-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oke-monitor
+  template:
+    metadata:
+      labels:
+        app: oke-monitor
+    spec:
+      serviceAccountName: oke-monitor-sa
+
+      containers:
+        - name: monitor
+          image: <region>.ocir.io/<tenancy>/<repo>/oke-monitor:latest
+          imagePullPolicy: Always
+
+          envFrom:
+            - secretRef:
+                name: oke-monitor-secret
+
+          env:
+            - name: ALWAYS_ON
+              value: "true"
+
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+
+          livenessProbe:
+            exec:
+              command: ["python", "-c", "import agent.config"]
+            initialDelaySeconds: 10
+            periodSeconds: 60
+
+      # imagePullSecrets:
+      #   - name: ocir-secret

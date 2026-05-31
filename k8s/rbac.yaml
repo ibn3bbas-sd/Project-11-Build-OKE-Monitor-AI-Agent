@@ -1,0 +1,67 @@
+---
+# ServiceAccount used by the monitoring pod
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: oke-monitor-sa
+  namespace: monitoring
+  labels:
+    app: oke-monitor
+
+---
+# Read-only ClusterRole — no write permissions anywhere
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: oke-monitor-role
+  labels:
+    app: oke-monitor
+rules:
+  - apiGroups: [""]
+    resources:
+      - pods
+      - pods/log
+      - nodes
+      - services
+      - endpoints
+      - events
+      - namespaces
+      - persistentvolumeclaims
+    verbs: ["get", "list", "watch"]
+
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+      - replicasets
+      - statefulsets
+      - daemonsets
+    verbs: ["get", "list", "watch"]
+
+  - apiGroups: ["batch"]
+    resources:
+      - jobs
+      - cronjobs
+    verbs: ["get", "list", "watch"]
+
+  - apiGroups: ["metrics.k8s.io"]
+    resources:
+      - pods
+      - nodes
+    verbs: ["get", "list"]
+
+---
+# Bind the role to the ServiceAccount
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: oke-monitor-binding
+  labels:
+    app: oke-monitor
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: oke-monitor-role
+subjects:
+  - kind: ServiceAccount
+    name: oke-monitor-sa
+    namespace: monitoring

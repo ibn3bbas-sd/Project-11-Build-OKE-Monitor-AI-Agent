@@ -1,0 +1,53 @@
+# Option A — CronJob (recommended for most teams)
+# Kubernetes schedules a new Job every 5 minutes.
+# The agent runs once, sends all alerts + summary, then exits.
+# Replace the image value with your OCIR path.
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: oke-monitor
+  namespace: monitoring
+  labels:
+    app: oke-monitor
+spec:
+  schedule: "*/5 * * * *"          # every 5 minutes
+  concurrencyPolicy: Forbid         # never run two checks at once
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app: oke-monitor
+        spec:
+          serviceAccountName: oke-monitor-sa
+          restartPolicy: OnFailure
+
+          containers:
+            - name: monitor
+              image: <region>.ocir.io/<tenancy>/<repo>/oke-monitor:latest
+              imagePullPolicy: Always
+
+              envFrom:
+                - secretRef:
+                    name: oke-monitor-secret
+
+              resources:
+                requests:
+                  cpu: "50m"
+                  memory: "64Mi"
+                limits:
+                  cpu: "200m"
+                  memory: "128Mi"
+
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                readOnlyRootFilesystem: true
+
+          # Pull secret for OCIR (if your cluster needs it)
+          # imagePullSecrets:
+          #   - name: ocir-secret
